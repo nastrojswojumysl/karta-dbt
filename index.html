@@ -89,15 +89,13 @@
   .freq { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; vertical-align: middle; }
   .freq label { cursor: pointer; position: relative; }
   .freq input { position: absolute; opacity: 0; pointer-events: none; }
+  .freq { gap: 6px; margin-top: 6px; }
   .freq span {
-    display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 13px;
-    border: 1px dashed transparent; position: relative;
+    display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 13px;
+    border: 1px solid #bdbdbd; background: #fff; transition: border-color .15s, background .15s, color .15s;
   }
-  .freq input:checked + span { color: var(--pen); font-weight: 600; }
-  .freq input:checked + span::after {
-    content: ""; position: absolute; inset: -3px -2px; border: 2px solid var(--pen);
-    border-radius: 50%; transform: rotate(-3deg);
-  }
+  .freq label:hover span { border-color: var(--ink); }
+  .freq input:checked + span { color: #fff; background: var(--pen); border-color: var(--pen); font-weight: 600; }
 
   /* ---------- sections ---------- */
   .section { display: flex; border-bottom: 1.5px solid var(--line); }
@@ -286,7 +284,7 @@
     <div class="card-title">Karta samoobserwacji DBT</div>
     <div class="card-head">
       <div>
-        <span class="freq-label">Była wypełniana:</span>
+        <span class="freq-label">Była wypełniana:</span><br>
         <span class="freq" id="freq" role="radiogroup" aria-label="Jak często była wypełniana"></span>
       </div>
       <div>Zaznacz dni, w które ćwiczyłeś/łaś daną umiejętność</div>
