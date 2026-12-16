@@ -311,7 +311,6 @@
       <div class="row-btns">
         <button class="btn primary" id="expFile">Pobierz plik</button>
         <button class="btn" id="expCopy">Kopiuj kod</button>
-        <button class="btn" id="expShare" hidden>Udostępnij…</button>
       </div>
       <div class="meta" id="lastBackup"></div>
     </section>
@@ -687,13 +686,6 @@
       try { await navigator.clipboard.writeText(code); markBackup(); toast("Kod skopiowany — wklej go np. w notatkach lub mailu"); }
       catch { $("impText").value = code; $("impText").select(); toast("Zaznacz i skopiuj kod z pola poniżej"); }
     };
-    if (navigator.canShare && navigator.canShare({ files: [backupFile()] })) {
-      const sh = $("expShare");
-      sh.hidden = false;
-      sh.onclick = async () => {
-        try { await navigator.share({ files: [backupFile()], title: "Kopia karty DBT" }); markBackup(); } catch {}
-      };
-    }
     $("impPaste").onclick = () => doImport($("impText").value);
     $("impFileBtn").onclick = () => $("impFile").click();
     $("impFile").onchange = async (e) => {
