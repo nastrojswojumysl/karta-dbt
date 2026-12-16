@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Karta samoobserwacji DBT</title>
+<title>Nastrój swój umysł — Karta samoobserwacji DBT</title>
 <meta name="description" content="Interaktywna karta samoobserwacji DBT — zaznaczaj dni, w które ćwiczysz daną umiejętność.">
-<meta name="theme-color" content="#f4f1ea">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='4' width='52' height='56' rx='6' fill='%23fffdf8' stroke='%23333' stroke-width='3'/%3E%3Cellipse cx='32' cy='34' rx='16' ry='11' fill='none' stroke='%232a4fb5' stroke-width='4' transform='rotate(-8 32 34)'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='4' width='52' height='56' rx='6' fill='%23ffffff' stroke='%23111' stroke-width='3'/%3E%3Cellipse cx='32' cy='34' rx='16' ry='11' fill='none' stroke='%23c8102e' stroke-width='4' transform='rotate(-8 32 34)'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,14 +14,14 @@
 <meta name="apple-mobile-web-app-title" content="Karta DBT">
 <style>
   :root {
-    --paper: #fffdf8;
-    --desk: #ece8df;
-    --ink: #1f1f1f;
-    --muted: #6b6760;
-    --line: #2b2b2b;
-    --line-soft: #c9c3b8;
-    --pen: #2a4fb5;
-    --pen-soft: rgba(42, 79, 181, .08);
+    --paper: #ffffff;
+    --desk: #111111;
+    --ink: #111111;
+    --muted: #666666;
+    --line: #111111;
+    --line-soft: #cccccc;
+    --pen: #c8102e;
+    --pen-soft: rgba(200, 16, 46, .07);
     --radius: 10px;
     --font: "Open Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   }
@@ -58,12 +58,20 @@
     padding: 7px 12px; cursor: pointer; font-size: 14px; line-height: 1;
     display: inline-flex; align-items: center; gap: 6px;
   }
-  .btn:hover { border-color: var(--muted); }
+  .btn:hover { border-color: var(--ink); }
   .btn:focus-visible, .day:focus-visible, .freq input:focus-visible + span, .info:focus-visible {
     outline: 2px solid var(--pen); outline-offset: 2px;
   }
   .btn.icon { width: 34px; height: 34px; justify-content: center; padding: 0; font-size: 18px; }
   .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ---------- group name ---------- */
+  .brand { text-align: center; margin: 0 0 20px; }
+  .brand h1 {
+    margin: 0; font-size: clamp(26px, 6vw, 40px); font-weight: 800; letter-spacing: -.01em; line-height: 1.1;
+  }
+  .brand h1 span { color: var(--pen); }
+  .brand::after { content: ""; display: block; width: 64px; height: 4px; background: var(--pen); margin: 12px auto 0; }
 
   /* ---------- header box like the paper card ---------- */
   .card { border: 1.5px solid var(--line); }
@@ -95,7 +103,7 @@
   .section:last-of-type { border-bottom: 0; }
   .vlabel {
     flex: 0 0 64px; display: flex; align-items: center; justify-content: center;
-    border-right: 1.5px solid var(--line); padding: 8px 0;
+    border-right: 1.5px solid var(--line); padding: 8px 0; background: var(--ink); color: #fff;
   }
   .vlabel span {
     writing-mode: vertical-rl; transform: rotate(180deg);
@@ -107,6 +115,7 @@
   .sub-label {
     flex: 0 0 130px; display: flex; align-items: center; justify-content: center; text-align: center;
     font-weight: 700; font-size: 12.5px; text-transform: uppercase; border-right: 1.5px solid var(--line); padding: 8px;
+    color: var(--pen);
   }
   .rows { flex: 1; min-width: 0; }
 
@@ -165,7 +174,7 @@
 
   .summary { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); }
   .summary strong { color: var(--ink); }
-  .foot { max-width: 920px; margin: 14px auto 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+  .foot { max-width: 920px; margin: 14px auto 0; font-size: 12.5px; color: #9a9a9a; text-align: center; }
 
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
@@ -178,9 +187,9 @@
   .banners { max-width: 920px; margin: 0 auto 12px; display: grid; gap: 8px; }
   .banner {
     display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px;
-    font-size: 14px; background: #fff; border: 1px solid var(--line-soft); border-left: 4px solid var(--pen);
+    font-size: 14px; background: #fff; border: 1px solid var(--line-soft); border-left: 4px solid var(--ink);
   }
-  .banner.warn { border-left-color: #c2410c; background: #fff7ed; }
+  .banner.warn { border-left-color: var(--pen); background: #fff0f2; }
   .banner .txt { flex: 1; }
   .banner .txt b { display: block; margin-bottom: 2px; }
   .banner .x {
@@ -193,7 +202,7 @@
     border: 0; border-radius: 12px; padding: 0; width: min(520px, calc(100vw - 24px));
     box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--ink);
   }
-  dialog::backdrop { background: rgba(30, 28, 24, .45); }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
   .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); }
   .dlg-head h2 { margin: 0; font-size: 17px; }
   .dlg-body { padding: 14px 16px 18px; display: grid; gap: 16px; }
@@ -228,7 +237,7 @@
     .week-label { min-width: 0; font-size: 15px; }
     .toolbar { justify-content: center; }
     .section { flex-direction: column; }
-    .vlabel { flex-basis: auto; border-right: 0; border-bottom: 1.5px solid var(--line); background: #f6f3ec; padding: 7px; }
+    .vlabel { flex-basis: auto; border-right: 0; border-bottom: 1.5px solid var(--line); padding: 7px; }
     .vlabel span { writing-mode: horizontal-tb; transform: none; font-size: 12.5px; }
     .sub { flex-direction: column; }
     .sub-label { flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 5px; }
@@ -256,6 +265,8 @@
 <div class="banners" id="banners"></div>
 
 <main class="sheet">
+  <header class="brand"><h1>Nastrój swój <span>umysł</span></h1></header>
+
   <div class="toolbar">
     <div class="week-nav" aria-label="Wybór tygodnia">
       <button class="btn icon" id="prev" aria-label="Poprzedni tydzień">‹</button>
