@@ -236,6 +236,7 @@
     .card-head > div + div { border-left: 0; border-top: 1.5px solid var(--line); padding: 6px; font-size: 13px; }
     .week-label { min-width: 0; font-size: 15px; }
     .toolbar { justify-content: center; }
+    .actions { justify-content: center; }
     .section { flex-direction: column; }
     .vlabel { flex-basis: auto; border-right: 0; border-bottom: 1.5px solid var(--line); padding: 7px; }
     .vlabel span { writing-mode: horizontal-tb; transform: none; font-size: 12.5px; }
@@ -275,6 +276,7 @@
       <button class="btn" id="thisWeek">Ten tydzień</button>
     </div>
     <div class="actions">
+      <button class="btn" id="install" hidden>📲 Zainstaluj aplikację</button>
       <button class="btn" id="backup">💾 Kopia</button>
       <button class="btn" id="clear">Wyczyść tydzień</button>
     </div>
@@ -298,6 +300,14 @@
 
 <p class="foot">Dane zapisują się tylko w Twojej przeglądarce (na tym urządzeniu). Nic nie jest wysyłane.</p>
 <div class="toast" id="toast" role="status"></div>
+
+<dialog id="dlgInstall" aria-labelledby="dlgInstallTitle">
+  <div class="dlg-head">
+    <h2 id="dlgInstallTitle">Zainstaluj kartę jako aplikację</h2>
+    <button class="btn icon" id="dlgInstallClose" aria-label="Zamknij">×</button>
+  </div>
+  <div class="dlg-body" id="installSteps"></div>
+</dialog>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlg-head">
@@ -740,23 +750,79 @@
       return;
     }
 
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
+    let shown = false;
+    window.addEventListener("beforeinstallprompt", () => {
+      if (shown) return;
+      shown = true;
       banner({
         id: "a2hs", permanent: true,
         title: "Zainstaluj kartę jako aplikację",
         text: "Będzie pod ręką na ekranie głównym i otworzy się jednym stuknięciem.",
-        action: {
-          label: "Zainstaluj",
-          run: async (b) => { e.prompt(); const r = await e.userChoice; if (r.outcome === "accepted") b.remove(); },
-        },
+        action: { label: "Zainstaluj", run: (b) => install(b) },
       });
-    }, { once: true });
+    });
+  }
+
+  let deferredInstall = null;
+  const UA = navigator.userAgent || "";
+  const IS_IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const IS_STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
+  window.addEventListener("appinstalled", () => {
+    deferredInstall = null;
+    $("install").hidden = true;
+    document.querySelectorAll(".banner").forEach((b) => b.remove());
+    toast("Zainstalowano — karta jest na ekranie głównym");
+  });
+
+  async function install(bannerEl) {
+    if (deferredInstall) {
+      const e = deferredInstall;
+      deferredInstall = null;
+      e.prompt();
+      const r = await e.userChoice;
+      if (r.outcome === "accepted") bannerEl?.remove();
+      return;
+    }
+    showInstallSteps();
+  }
+
+  function showInstallSteps() {
+    const android = /Android/i.test(UA);
+    const steps = IS_IOS ? [
+      "Otwórz tę stronę w Safari.",
+      "Stuknij Udostępnij (kwadrat ze strzałką w górę) na dole ekranu.",
+      "Przewiń w dół i wybierz „Do ekranu początkowego”, potem „Dodaj”.",
+    ] : android ? [
+      "Otwórz tę stronę w Chrome.",
+      "Stuknij menu ⋮ w prawym górnym rogu.",
+      "Wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.",
+    ] : [
+      "W Chrome lub Edge kliknij ikonę instalacji po prawej stronie paska adresu (monitor ze strzałką).",
+      "Albo otwórz menu ⋮ / … i wybierz „Zainstaluj stronę jako aplikację” lub „Aplikacje → Zainstaluj”.",
+      "W Safari na Macu: Plik → „Dodaj do Docka”.",
+    ];
+    const box = $("installSteps");
+    const parts = [el("ol", { style: "margin:0;padding-left:20px;display:grid;gap:6px;font-size:14.5px" }, steps.map((t) => el("li", { text: t })))];
+    if (IS_IOS) parts.push(el("p", { text: "Ikona na ekranie początkowym ma osobną pamięć. Jeśli masz już zaznaczenia w Safari, przenieś je przyciskiem 💾 Kopia." }));
+    box.replaceChildren(...parts);
+    $("dlgInstall").showModal();
+  }
+
+  function setupInstall() {
+    const btn = $("install");
+    if (IS_STANDALONE) return;
+    btn.hidden = false;
+    btn.onclick = () => install(document.querySelector(".banner"));
+    $("dlgInstallClose").onclick = () => $("dlgInstall").close();
+    $("dlgInstall").addEventListener("click", (e) => { if (e.target === $("dlgInstall")) $("dlgInstall").close(); });
   }
 
   build();
   setupBackup();
   setupBanners();
+  setupInstall();
   render();
 })();
 </script>
