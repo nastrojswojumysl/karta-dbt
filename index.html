@@ -7,6 +7,11 @@
 <meta name="description" content="Interaktywna karta samoobserwacji DBT — zaznaczaj dni, w które ćwiczysz daną umiejętność.">
 <meta name="theme-color" content="#f4f1ea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='4' width='52' height='56' rx='6' fill='%23fffdf8' stroke='%23333' stroke-width='3'/%3E%3Cellipse cx='32' cy='34' rx='16' ry='11' fill='none' stroke='%232a4fb5' stroke-width='4' transform='rotate(-8 32 34)'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Karta DBT">
 <style>
   :root {
     --paper: #fffdf8;
@@ -17,7 +22,6 @@
     --line-soft: #c9c3b8;
     --pen: #2a4fb5;
     --pen-soft: rgba(42, 79, 181, .08);
-    --today: #fff3c4;
     --radius: 10px;
     --font: "Open Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   }
@@ -80,7 +84,6 @@
     display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 13px;
     border: 1px dashed transparent; position: relative;
   }
-  .freq span::before { content: "_"; color: var(--muted); margin-right: 1px; }
   .freq input:checked + span { color: var(--pen); font-weight: 600; }
   .freq input:checked + span::after {
     content: ""; position: absolute; inset: -3px -2px; border: 2px solid var(--pen);
@@ -131,7 +134,6 @@
     font-size: 13px; cursor: pointer; padding: 0; min-height: 38px; color: var(--ink);
     -webkit-tap-highlight-color: transparent; user-select: none;
   }
-  .day.today { background: var(--today); }
   .day:hover { background: var(--pen-soft); }
   .day svg {
     position: absolute; left: 50%; top: 50%; width: 42px; height: 32px; margin: -16px 0 0 -21px;
@@ -153,7 +155,6 @@
   .colhead .name { font-size: 12.5px; color: var(--muted); }
   .colhead .day { cursor: default; font-weight: 700; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .colhead .day:hover { background: transparent; }
-  .colhead .day.today { background: var(--today); }
   .colhead .count { font-size: 11px; }
   .colhead .date { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); }
 
@@ -172,6 +173,39 @@
     opacity: 0; transition: .2s; pointer-events: none;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- banners ---------- */
+  .banners { max-width: 920px; margin: 0 auto 12px; display: grid; gap: 8px; }
+  .banner {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px;
+    font-size: 14px; background: #fff; border: 1px solid var(--line-soft); border-left: 4px solid var(--pen);
+  }
+  .banner.warn { border-left-color: #c2410c; background: #fff7ed; }
+  .banner .txt { flex: 1; }
+  .banner .txt b { display: block; margin-bottom: 2px; }
+  .banner .x {
+    border: 0; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 2px;
+  }
+  .banner .btn { margin-top: 6px; }
+
+  /* ---------- backup dialog ---------- */
+  dialog {
+    border: 0; border-radius: 12px; padding: 0; width: min(520px, calc(100vw - 24px));
+    box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--ink);
+  }
+  dialog::backdrop { background: rgba(30, 28, 24, .45); }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); }
+  .dlg-head h2 { margin: 0; font-size: 17px; }
+  .dlg-body { padding: 14px 16px 18px; display: grid; gap: 16px; }
+  .dlg-body h3 { margin: 0 0 4px; font-size: 14.5px; }
+  .dlg-body p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+  .dlg-body .row-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn.primary { background: var(--pen); border-color: var(--pen); color: #fff; }
+  .dlg-body textarea {
+    width: 100%; min-height: 70px; font: 12px/1.4 ui-monospace, Consolas, monospace; padding: 8px;
+    border: 1px solid var(--line-soft); border-radius: 8px; resize: vertical; margin-bottom: 6px;
+  }
+  .meta { font-size: 12.5px; color: var(--muted); }
 
   /* ---------- tablet ---------- */
   @media (max-width: 760px) {
@@ -212,13 +246,14 @@
     body { background: #fff; padding: 0; }
     .sheet { box-shadow: none; padding: 0; max-width: none; }
     .toolbar, .summary, .foot, .info, .toast { display: none !important; }
-    .day.today, .colhead .day.today { background: transparent; }
     .day path { transition: none; }
     .row { break-inside: avoid; }
   }
 </style>
 </head>
 <body>
+
+<div class="banners" id="banners"></div>
 
 <main class="sheet">
   <div class="toolbar">
@@ -229,6 +264,7 @@
       <button class="btn" id="thisWeek">Ten tydzień</button>
     </div>
     <div class="actions">
+      <button class="btn" id="backup">💾 Kopia</button>
       <button class="btn" id="clear">Wyczyść tydzień</button>
     </div>
   </div>
@@ -251,6 +287,35 @@
 
 <p class="foot">Dane zapisują się tylko w Twojej przeglądarce (na tym urządzeniu). Nic nie jest wysyłane.</p>
 <div class="toast" id="toast" role="status"></div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlg-head">
+    <h2 id="dlgTitle">Kopia zaznaczeń</h2>
+    <button class="btn icon" id="dlgClose" aria-label="Zamknij">×</button>
+  </div>
+  <div class="dlg-body">
+    <section>
+      <h3>Zapisz kopię</h3>
+      <p>Zapisz plik albo skopiuj kod i wyślij go sobie (np. mailem lub w notatkach). Tak przeniesiesz kartę na inne urządzenie.</p>
+      <div class="row-btns">
+        <button class="btn primary" id="expFile">Pobierz plik</button>
+        <button class="btn" id="expCopy">Kopiuj kod</button>
+        <button class="btn" id="expShare" hidden>Udostępnij…</button>
+      </div>
+      <div class="meta" id="lastBackup"></div>
+    </section>
+    <section>
+      <h3>Wczytaj kopię</h3>
+      <p>Zaznaczenia z kopii zostaną dodane do tych, które już są na tym urządzeniu. Nic nie zostanie usunięte.</p>
+      <textarea id="impText" placeholder="Wklej tutaj kod kopii (zaczyna się od DBT1:)" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="row-btns">
+        <button class="btn primary" id="impPaste">Wczytaj wklejony kod</button>
+        <button class="btn" id="impFileBtn">Wybierz plik…</button>
+        <input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" hidden>
+      </div>
+    </section>
+  </div>
+</dialog>
 
 <script>
 (() => {
@@ -337,7 +402,22 @@
 
   let store = {};
   try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { store = {}; }
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+  const save = () => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {}
+    askPersist();
+  };
+
+  const META_KEY = "karta-dbt:meta";
+  let meta = {};
+  try { meta = JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { meta = {}; }
+  const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch {} };
+
+  let persistAsked = false;
+  async function askPersist() {
+    if (persistAsked || !navigator.storage?.persist) return;
+    persistAsked = true;
+    try { if (!(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+  }
 
   let week = mondayOf(new Date());
   const weekData = () => (store[iso(week)] ||= { freq: "", marks: {} });
@@ -482,16 +562,13 @@
 
   function render() {
     const end = addDays(week, 6);
-    const todayIdx = iso(mondayOf(new Date())) === iso(week) ? (new Date().getDay() + 6) % 7 : -1;
     $("weekLabel").textContent = `${short(week)} – ${short(end)}.${end.getFullYear()}`;
 
     document.querySelectorAll(".colhead [data-col]").forEach((c) => {
       const i = +c.dataset.col;
       c.querySelector(".date").textContent = short(addDays(week, i));
-      c.classList.toggle("today", i === todayIdx);
     });
     for (const [id, btns] of dayButtons) {
-      btns.forEach((b, i) => b.classList.toggle("today", i === todayIdx));
       paintSkill(id);
     }
     const f = (store[iso(week)] || {}).freq || "";
@@ -509,7 +586,174 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
   }
 
+  const SKILL_IDS = new Set(SECTIONS.flatMap((s) => (s.subs || [s]).flatMap((x) => x.skills.map((k) => k[0]))));
+  const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const CODE_PREFIX = "DBT1:";
+
+  function nonEmptyWeeks() {
+    const out = {};
+    for (const [wk, d] of Object.entries(store)) {
+      const marks = Object.fromEntries(Object.entries(d.marks || {}).filter(([, a]) => a.some(Boolean)));
+      if (d.freq || Object.keys(marks).length) out[wk] = { freq: d.freq || "", marks };
+    }
+    return out;
+  }
+
+  const toB64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const fromB64 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)));
+
+  function exportPayload() {
+    return JSON.stringify({ app: "karta-dbt", v: 1, exported: new Date().toISOString(), weeks: nonEmptyWeeks() });
+  }
+  const exportCode = () => CODE_PREFIX + toB64(exportPayload());
+
+  function parseBackup(text) {
+    text = String(text || "").trim().replace(/\s+/g, "");
+    if (!text) throw new Error("Pusty kod.");
+    let json;
+    if (text.startsWith(CODE_PREFIX)) json = fromB64(text.slice(CODE_PREFIX.length));
+    else if (text.startsWith("{")) json = text;
+    else throw new Error("To nie wygląda na kopię karty DBT.");
+    const data = JSON.parse(json);
+    if (!data || data.app !== "karta-dbt" || typeof data.weeks !== "object") throw new Error("To nie wygląda na kopię karty DBT.");
+    return data.weeks;
+  }
+
+  function mergeWeeks(weeks) {
+    let added = 0, weeksTouched = 0;
+    for (const [wk, d] of Object.entries(weeks)) {
+      if (!WEEK_RE.test(wk) || !d || typeof d !== "object") continue;
+      const target = (store[wk] ||= { freq: "", marks: {} });
+      let touched = false;
+      if (!target.freq && FREQ.includes(d.freq)) { target.freq = d.freq; touched = true; }
+      for (const [id, arr] of Object.entries(d.marks || {})) {
+        if (!SKILL_IDS.has(id) || !Array.isArray(arr)) continue;
+        const t = (target.marks[id] ||= Array(7).fill(0));
+        for (let i = 0; i < 7; i++) if (arr[i] && !t[i]) { t[i] = 1; added++; touched = true; }
+        if (!t.some(Boolean)) delete target.marks[id];
+      }
+      if (!target.freq && !Object.keys(target.marks).length) delete store[wk];
+      if (touched) weeksTouched++;
+    }
+    save();
+    return { added, weeksTouched };
+  }
+
+  function doImport(text) {
+    let weeks;
+    try { weeks = parseBackup(text); } catch (e) { alert("Nie udało się wczytać kopii.\n" + (e.message || "")); return; }
+    const n = Object.keys(weeks).length;
+    if (!n) { alert("Ta kopia jest pusta."); return; }
+    const { added, weeksTouched } = mergeWeeks(weeks);
+    render();
+    $("dlg").close();
+    toast(added || weeksTouched ? `Wczytano: ${added} zaznaczeń z ${weeksTouched} tyg.` : "Wszystko z kopii już tu było");
+  }
+
+  function markBackup() { meta.lastBackup = new Date().toISOString(); saveMeta(); paintLastBackup(); }
+  function paintLastBackup() {
+    const d = meta.lastBackup ? new Date(meta.lastBackup) : null;
+    $("lastBackup").textContent = "Ostatnia kopia na tym urządzeniu: " + (d ? d.toLocaleDateString("pl-PL") : "jeszcze nie było");
+  }
+
+  const backupFile = () => new File([exportPayload()], `karta-dbt-kopia-${iso(new Date())}.json`, { type: "application/json" });
+
+  function setupBackup() {
+    const dlg = $("dlg");
+    $("backup").onclick = () => { $("impText").value = ""; paintLastBackup(); dlg.showModal(); };
+    $("dlgClose").onclick = () => dlg.close();
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+    $("expFile").onclick = () => {
+      const f = backupFile();
+      const a = el("a", { href: URL.createObjectURL(f), download: f.name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      markBackup(); toast("Plik kopii pobrany");
+    };
+    $("expCopy").onclick = async () => {
+      const code = exportCode();
+      try { await navigator.clipboard.writeText(code); markBackup(); toast("Kod skopiowany — wklej go np. w notatkach lub mailu"); }
+      catch { $("impText").value = code; $("impText").select(); toast("Zaznacz i skopiuj kod z pola poniżej"); }
+    };
+    if (navigator.canShare && navigator.canShare({ files: [backupFile()] })) {
+      const sh = $("expShare");
+      sh.hidden = false;
+      sh.onclick = async () => {
+        try { await navigator.share({ files: [backupFile()], title: "Kopia karty DBT" }); markBackup(); } catch {}
+      };
+    }
+    $("impPaste").onclick = () => doImport($("impText").value);
+    $("impFileBtn").onclick = () => $("impFile").click();
+    $("impFile").onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (f) doImport(await f.text());
+    };
+  }
+
+  function banner({ id, warn, title, text, action, permanent }) {
+    if (permanent ? meta["hide-" + id] : sessionStorage.getItem("hide-" + id)) return;
+    const b = el("div", { class: "banner" + (warn ? " warn" : ""), role: "note" });
+    const txt = el("div", { class: "txt" }, el("b", { text: title }), el("span", { text }));
+    if (action) txt.append(el("div", {}, el("button", { class: "btn", type: "button", text: action.label, onclick: () => action.run(b) })));
+    const x = el("button", {
+      class: "x", type: "button", "aria-label": "Ukryj", text: "×",
+      onclick: () => {
+        if (permanent) { meta["hide-" + id] = 1; saveMeta(); } else sessionStorage.setItem("hide-" + id, "1");
+        b.remove();
+      },
+    });
+    b.append(txt, x);
+    $("banners").append(b);
+  }
+
+  function setupBanners() {
+    const ua = navigator.userAgent || "";
+    const inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|WhatsApp|Line\/|Snapchat|TikTok|musical_ly|Twitter|LinkedInApp|GSA\/|; wv\)/i.test(ua);
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+
+    if (inApp) {
+      banner({
+        id: "inapp", warn: true,
+        title: "Otwórz w zwykłej przeglądarce",
+        text: `Ta strona jest otwarta wewnątrz aplikacji (np. Messengera). Zaznaczenia mogą tu zniknąć. Otwórz link w ${ios ? "Safari" : "Chrome"} — zwykle przez menu ⋯ → „Otwórz w przeglądarce”.`,
+        action: {
+          label: "Kopiuj link",
+          run: async () => { try { await navigator.clipboard.writeText(location.href); toast("Link skopiowany"); } catch { prompt("Skopiuj link:", location.href); } },
+        },
+      });
+      return;
+    }
+    if (standalone) return;
+
+    if (ios) {
+      banner({
+        id: "a2hs-ios", permanent: true,
+        title: "Dodaj kartę do ekranu początkowego",
+        text: "W Safari stuknij Udostępnij (kwadrat ze strzałką) → „Do ekranu początkowego”. Wtedy iPhone nie skasuje zaznaczeń po tygodniu nieużywania. Uwaga: ikona na ekranie ma osobną pamięć — jeśli masz już zaznaczenia, przenieś je przyciskiem 💾 Kopia.",
+      });
+      return;
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      banner({
+        id: "a2hs", permanent: true,
+        title: "Zainstaluj kartę jako aplikację",
+        text: "Będzie pod ręką na ekranie głównym i otworzy się jednym stuknięciem.",
+        action: {
+          label: "Zainstaluj",
+          run: async (b) => { e.prompt(); const r = await e.userChoice; if (r.outcome === "accepted") b.remove(); },
+        },
+      });
+    }, { once: true });
+  }
+
   build();
+  setupBackup();
+  setupBanners();
   render();
 })();
 </script>
