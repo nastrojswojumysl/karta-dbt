@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karta samoobserwacji DBT</title>
+<meta name="description" content="Interaktywna karta samoobserwacji DBT — zaznaczaj dni, w które ćwiczysz daną umiejętność.">
+<meta name="theme-color" content="#f4f1ea">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='4' width='52' height='56' rx='6' fill='%23fffdf8' stroke='%23333' stroke-width='3'/%3E%3Cellipse cx='32' cy='34' rx='16' ry='11' fill='none' stroke='%232a4fb5' stroke-width='4' transform='rotate(-8 32 34)'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #fffdf8;
+    --desk: #ece8df;
+    --ink: #1f1f1f;
+    --muted: #6b6760;
+    --line: #2b2b2b;
+    --line-soft: #c9c3b8;
+    --pen: #2a4fb5;
+    --pen-soft: rgba(42, 79, 181, .08);
+    --today: #fff3c4;
+    --radius: 10px;
+    --font: "Open Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--desk);
+    line-height: 1.35;
+    padding: max(16px, env(safe-area-inset-top)) 12px 40px;
+  }
+  button { font: inherit; color: inherit; }
+
+  .sheet {
+    max-width: 920px;
+    margin: 0 auto;
+    background: var(--paper);
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 8px 30px rgba(0,0,0,.08);
+    padding: 28px 28px 32px;
+  }
+
+  /* ---------- toolbar ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 18px;
+  }
+  .week-nav { display: flex; align-items: center; gap: 6px; }
+  .week-label { font-weight: 600; min-width: 170px; text-align: center; font-variant-numeric: tabular-nums; }
+  .btn {
+    border: 1px solid var(--line-soft); background: #fff; border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; font-size: 14px; line-height: 1;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn:focus-visible, .day:focus-visible, .freq input:focus-visible + span, .info:focus-visible {
+    outline: 2px solid var(--pen); outline-offset: 2px;
+  }
+  .btn.icon { width: 34px; height: 34px; justify-content: center; padding: 0; font-size: 18px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ---------- header box like the paper card ---------- */
+  .card { border: 1.5px solid var(--line); }
+  .card-title {
+    text-align: center; font-weight: 700; font-size: 18px; padding: 12px 8px;
+    border-bottom: 1.5px solid var(--line);
+  }
+  .card-head {
+    display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1.5px solid var(--line);
+  }
+  .card-head > div { padding: 10px 12px; }
+  .card-head > div + div { border-left: 1.5px solid var(--line); text-align: center; font-size: 14px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+  .freq-label { font-size: 14px; margin-right: 4px; }
+  .freq { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; vertical-align: middle; }
+  .freq label { cursor: pointer; position: relative; }
+  .freq input { position: absolute; opacity: 0; pointer-events: none; }
+  .freq span {
+    display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 13px;
+    border: 1px dashed transparent; position: relative;
+  }
+  .freq span::before { content: "_"; color: var(--muted); margin-right: 1px; }
+  .freq input:checked + span { color: var(--pen); font-weight: 600; }
+  .freq input:checked + span::after {
+    content: ""; position: absolute; inset: -3px -2px; border: 2px solid var(--pen);
+    border-radius: 50%; transform: rotate(-3deg);
+  }
+
+  /* ---------- sections ---------- */
+  .section { display: flex; border-bottom: 1.5px solid var(--line); }
+  .section:last-of-type { border-bottom: 0; }
+  .vlabel {
+    flex: 0 0 64px; display: flex; align-items: center; justify-content: center;
+    border-right: 1.5px solid var(--line); padding: 8px 0;
+  }
+  .vlabel span {
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; text-align: center;
+  }
+  .section-body { flex: 1; min-width: 0; }
+  .sub { display: flex; }
+  .sub + .sub { border-top: 1.5px solid var(--line); }
+  .sub-label {
+    flex: 0 0 130px; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-weight: 700; font-size: 12.5px; text-transform: uppercase; border-right: 1.5px solid var(--line); padding: 8px;
+  }
+  .rows { flex: 1; min-width: 0; }
+
+  .row {
+    display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 46px) 40px;
+    align-items: stretch; border-top: 1px solid var(--line);
+  }
+  .rows .row:first-child { border-top: 0; }
+  .name {
+    padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; font-size: 15px;
+    border-right: 1px solid var(--line);
+  }
+  .name-line { display: flex; align-items: center; gap: 6px; }
+  .info {
+    border: 1px solid var(--line-soft); background: transparent; border-radius: 50%;
+    width: 18px; height: 18px; font-size: 11px; line-height: 1; cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none;
+  }
+  .info[aria-expanded="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .expl { font-size: 12.5px; color: var(--muted); margin-top: 3px; display: none; }
+  .expl.open { display: block; }
+
+  .day {
+    position: relative; border: 0; border-right: 1px solid var(--line); background: transparent;
+    font-size: 13px; cursor: pointer; padding: 0; min-height: 38px; color: var(--ink);
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .day.today { background: var(--today); }
+  .day:hover { background: var(--pen-soft); }
+  .day svg {
+    position: absolute; left: 50%; top: 50%; width: 42px; height: 32px; margin: -16px 0 0 -21px;
+    pointer-events: none; overflow: visible;
+  }
+  .day path {
+    fill: none; stroke: var(--pen); stroke-width: 2.2; stroke-linecap: round;
+    stroke-dasharray: 130; stroke-dashoffset: 130; transition: stroke-dashoffset .28s ease-out;
+  }
+  .day[aria-pressed="true"] { color: var(--pen); font-weight: 700; }
+  .day[aria-pressed="true"] path { stroke-dashoffset: 0; }
+  .count {
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+    color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .count.has { color: var(--pen); font-weight: 700; }
+
+  .colhead { border-top: 0; border-bottom: 1.5px solid var(--line); }
+  .colhead .name { font-size: 12.5px; color: var(--muted); }
+  .colhead .day { cursor: default; font-weight: 700; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .colhead .day:hover { background: transparent; }
+  .colhead .day.today { background: var(--today); }
+  .colhead .count { font-size: 11px; }
+  .colhead .date { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); }
+
+  /* ---------- legend ---------- */
+  .legend { border-top: 1.5px solid var(--line); padding: 10px 12px; font-size: 13.5px; }
+  .legend p { margin: 2px 0; }
+  .legend b { font-weight: 700; }
+
+  .summary { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); }
+  .summary strong { color: var(--ink); }
+  .foot { max-width: 920px; margin: 14px auto 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- tablet ---------- */
+  @media (max-width: 760px) {
+    .sheet { padding: 18px 14px 22px; }
+    .row { grid-template-columns: minmax(0, 1fr) repeat(7, 38px) 30px; }
+    .vlabel { flex-basis: 36px; }
+    .vlabel span { font-size: 11px; }
+    .sub-label { flex-basis: 34px; padding: 6px 0; }
+    .sub-label span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; }
+    .name { font-size: 14px; padding: 6px 8px; }
+    .day svg { width: 36px; height: 28px; margin: -14px 0 0 -18px; }
+  }
+
+  /* ---------- phone: name above, days below ---------- */
+  @media (max-width: 560px) {
+    body { padding: 10px 6px 30px; }
+    .sheet { padding: 12px 8px 18px; border-radius: 0; }
+    .card-head { grid-template-columns: 1fr; }
+    .card-head > div + div { border-left: 0; border-top: 1.5px solid var(--line); padding: 6px; font-size: 13px; }
+    .week-label { min-width: 0; font-size: 15px; }
+    .toolbar { justify-content: center; }
+    .section { flex-direction: column; }
+    .vlabel { flex-basis: auto; border-right: 0; border-bottom: 1.5px solid var(--line); background: #f6f3ec; padding: 7px; }
+    .vlabel span { writing-mode: horizontal-tb; transform: none; font-size: 12.5px; }
+    .sub { flex-direction: column; }
+    .sub-label { flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 5px; }
+    .sub-label span { writing-mode: horizontal-tb; transform: none; font-size: 11.5px; color: var(--muted); }
+    .row { grid-template-columns: repeat(7, 1fr) 34px; }
+    .row .name { grid-column: 1 / -1; border-right: 0; border-bottom: 1px dashed var(--line-soft); padding: 7px 8px 5px; }
+    .day { min-height: 42px; }
+    .day:nth-child(8) { border-right: 1px solid var(--line); }
+    .head-section { display: none; }
+  }
+
+  /* ---------- print: look like the paper ---------- */
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; padding: 0; max-width: none; }
+    .toolbar, .summary, .foot, .info, .toast { display: none !important; }
+    .day.today, .colhead .day.today { background: transparent; }
+    .day path { transition: none; }
+    .row { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<main class="sheet">
+  <div class="toolbar">
+    <div class="week-nav" aria-label="Wybór tygodnia">
+      <button class="btn icon" id="prev" aria-label="Poprzedni tydzień">‹</button>
+      <div class="week-label" id="weekLabel" aria-live="polite"></div>
+      <button class="btn icon" id="next" aria-label="Następny tydzień">›</button>
+      <button class="btn" id="thisWeek">Ten tydzień</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="clear">Wyczyść tydzień</button>
+    </div>
+  </div>
+
+  <div class="card" id="card">
+    <div class="card-title">Karta samoobserwacji DBT</div>
+    <div class="card-head">
+      <div>
+        <span class="freq-label">Była wypełniana:</span>
+        <span class="freq" id="freq" role="radiogroup" aria-label="Jak często była wypełniana"></span>
+      </div>
+      <div>Zaznacz dni, w które ćwiczyłeś/łaś daną umiejętność</div>
+    </div>
+    <div id="sections"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+</main>
+
+<p class="foot">Dane zapisują się tylko w Twojej przeglądarce (na tym urządzeniu). Nic nie jest wysyłane.</p>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const DAYS = ["PN", "WT", "ŚR", "CZ", "PT", "SB", "ND"];
+  const FREQ = ["Codziennie", "4-6 razy", "2-3 razy", "Raz", "Na sesji"];
+
+  const ACRONYMS = {
+    DEAR: "opisywanie, wyrażanie, asertywność, wzmacnianie",
+    MAN: "podtrzymanie uważności, pewność siebie, negocjowanie",
+    GIVE: "uprzejmość, zainteresowanie, uprawomocnienie, swobodne zachowanie",
+    FAST: "uczciwość, nieprzepraszanie, trzymanie się wartości, niekłamanie",
+    PLEASE: "leczenie choroby fizycznej, zrównoważone odżywianie się, unikanie substancji zmieniających nastrój, zrównoważony sen, aktywność fizyczna",
+    TIPP: "temperatura, intensywne ćwiczenia, miarowe oddychanie, zsynchronizowana relaksacja mięśni",
+  };
+
+  const SECTIONS = [
+    { title: "Uważność", skills: [
+      ["madry-umysl", "Mądry umysł"],
+      ["obserwowanie", "Obserwowanie"],
+      ["opisywanie", "Opisywanie"],
+      ["uczestniczenie", "Uczestniczenie"],
+      ["bez-oceniania", "Bez oceniania"],
+      ["jedna-rzecz", "Jedna rzecz na raz"],
+      ["rob-to-co-dziala", "Rób to, co działa"],
+    ]},
+    { title: "Skuteczność interpersonalna", skills: [
+      ["dear", "DEAR", "DEAR"],
+      ["man", "MAN", "MAN"],
+      ["give", "GIVE", "GIVE"],
+      ["fast", "FAST", "FAST"],
+      ["dialektyka", "Dialektyka; podążanie drogą środkową"],
+      ["uprawomocnienie", "Uprawomocnienie"],
+      ["samouprawomocnienie", "Samouprawomocnienie"],
+    ]},
+    { title: "Regulacja emocji", skills: [
+      ["sprawdzanie-faktow", "Sprawdzanie faktów"],
+      ["przeciwstawne-dzialanie", "Przeciwstawne działanie"],
+      ["rozwiazywanie-problemow", "Rozwiązywanie problemów"],
+      ["pozytywne-emocje", "Gromadzenie pozytywnych emocji A"],
+      ["budowanie-sprawnosci", "Budowanie sprawności B"],
+      ["radzenie-zawczasu", "Radzenie sobie zawczasu C"],
+      ["please", "Zmniejszenie podatności PLEASE", "PLEASE"],
+      ["uwaznosc-emocji", "Uważność bieżących emocji"],
+    ]},
+    { title: "Tolerancja dolegliwości psychicznych", subs: [
+      { title: "Przetrwanie kryzysu", skills: [
+        ["stop", "STOP"],
+        ["za-i-przeciw", "Argumenty za i przeciw"],
+        ["tipp", "TIPP", "TIPP"],
+        ["odwracanie-uwagi", "Odwracanie uwagi"],
+        ["samouspokajanie", "Samouspokajanie"],
+        ["poprawianie-chwili", "Poprawianie chwili"],
+      ]},
+      { title: "Akceptacja rzeczywistości", skills: [
+        ["radykalna-akceptacja", "Radykalna akceptacja"],
+        ["polusmiech", "Półuśmiech; otwarte ramiona"],
+        ["dobrowolnosc", "Dobrowolność; uważność bieżących myśli"],
+      ]},
+    ]},
+  ];
+
+  const STORE_KEY = "karta-dbt:v1";
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    kids.flat().forEach((c) => c && n.append(c));
+    return n;
+  };
+
+  const mondayOf = (d) => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const short = (d) => `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { store = {}; }
+  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+
+  let week = mondayOf(new Date());
+  const weekData = () => (store[iso(week)] ||= { freq: "", marks: {} });
+
+  const circlePath = () => {
+    const r = () => (Math.random() - .5) * 2.4;
+    return `M ${6 + r()} ${10 + r()} C ${12 + r()} ${2 + r()}, ${34 + r()} ${1 + r()}, ${39 + r()} ${12 + r()} ` +
+           `C ${43 + r()} ${24 + r()}, ${24 + r()} ${31 + r()}, ${10 + r()} ${27 + r()} ` +
+           `C ${1 + r()} ${23 + r()}, ${2 + r()} ${11 + r()}, ${12 + r()} ${5 + r()}`;
+  };
+  const svgNS = "http://www.w3.org/2000/svg";
+  const circle = () => {
+    const s = document.createElementNS(svgNS, "svg");
+    s.setAttribute("viewBox", "0 0 44 32");
+    s.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(svgNS, "path");
+    p.setAttribute("d", circlePath());
+    s.append(p);
+    return s;
+  };
+
+  const dayButtons = new Map();
+  const countCells = new Map();
+
+  function buildRow([id, label, acr]) {
+    const name = el("div", { class: "name" });
+    const line = el("div", { class: "name-line" }, el("span", { text: label }));
+    name.append(line);
+    if (acr) {
+      const expl = el("div", { class: "expl", id: `expl-${id}`, text: ACRONYMS[acr] });
+      const info = el("button", {
+        class: "info", type: "button", "aria-expanded": "false", "aria-controls": `expl-${id}`,
+        "aria-label": `Co oznacza ${acr}`, text: "i",
+        onclick: () => {
+          const open = expl.classList.toggle("open");
+          info.setAttribute("aria-expanded", String(open));
+        },
+      });
+      line.append(info);
+      name.append(expl);
+    }
+    const row = el("div", { class: "row" }, name);
+    const btns = DAYS.map((d, i) => {
+      const b = el("button", {
+        class: "day", type: "button", "aria-pressed": "false",
+        "aria-label": `${label} — ${d}`, "data-skill": id, "data-day": i,
+      }, el("span", { text: d }));
+      b.append(circle());
+      row.append(b);
+      return b;
+    });
+    dayButtons.set(id, btns);
+    const count = el("div", { class: "count", title: "Liczba dni w tygodniu" });
+    countCells.set(id, count);
+    row.append(count);
+    return row;
+  }
+
+  function colHead() {
+    const row = el("div", { class: "row colhead", "aria-hidden": "true" }, el("div", { class: "name", text: "Umiejętność" }));
+    DAYS.forEach((d, i) => row.append(el("div", { class: "day", "data-col": i }, el("span", { text: d }), el("span", { class: "date" }))));
+    row.append(el("div", { class: "count", text: "Σ" }));
+    return row;
+  }
+
+  function build() {
+    const wrap = $("sections");
+    wrap.append(el("div", { class: "section head-section" }, el("div", { class: "vlabel" }), el("div", { class: "section-body" }, colHead())));
+    for (const s of SECTIONS) {
+      const body = el("div", { class: "section-body" });
+      if (s.subs) {
+        for (const sub of s.subs) {
+          body.append(el("div", { class: "sub" },
+            el("div", { class: "sub-label" }, el("span", { text: sub.title })),
+            el("div", { class: "rows" }, sub.skills.map(buildRow))));
+        }
+      } else {
+        body.append(el("div", { class: "rows" }, s.skills.map(buildRow)));
+      }
+      wrap.append(el("section", { class: "section", "aria-label": s.title },
+        el("div", { class: "vlabel" }, el("span", { text: s.title })), body));
+    }
+
+    const legend = $("legend");
+    for (const [k, v] of Object.entries(ACRONYMS)) legend.append(el("p", {}, el("b", { text: k }), ` (${v})`));
+
+    const freq = $("freq");
+    FREQ.forEach((f) => {
+      const input = el("input", { type: "radio", name: "freq", value: f });
+      input.addEventListener("change", () => { weekData().freq = f; save(); });
+      input.addEventListener("click", () => {
+        if (weekData().freq === f && input.dataset.was === "1") { input.checked = false; weekData().freq = ""; save(); }
+        input.dataset.was = input.checked ? "1" : "";
+      });
+      freq.append(el("label", {}, input, el("span", { text: f })));
+    });
+
+    $("sections").addEventListener("click", (e) => {
+      const b = e.target.closest("button.day");
+      if (!b) return;
+      const id = b.dataset.skill, i = +b.dataset.day;
+      const marks = weekData().marks;
+      const arr = (marks[id] ||= Array(7).fill(0));
+      arr[i] = arr[i] ? 0 : 1;
+      if (arr[i]) b.querySelector("path").setAttribute("d", circlePath());
+      if (!arr.some(Boolean)) delete marks[id];
+      save();
+      paintSkill(id);
+      paintSummary();
+    });
+
+    $("prev").onclick = () => { week = addDays(week, -7); render(); };
+    $("next").onclick = () => { week = addDays(week, 7); render(); };
+    $("thisWeek").onclick = () => { week = mondayOf(new Date()); render(); };
+    $("clear").onclick = () => {
+      if (!confirm("Wyczyścić wszystkie zaznaczenia z tego tygodnia?")) return;
+      delete store[iso(week)];
+      save(); render(); toast("Tydzień wyczyszczony");
+    };
+  }
+
+  function paintSkill(id) {
+    const arr = weekData().marks[id] || [];
+    dayButtons.get(id).forEach((b, i) => b.setAttribute("aria-pressed", String(!!arr[i])));
+    const n = arr.filter(Boolean).length;
+    const c = countCells.get(id);
+    c.textContent = n ? n : "";
+    c.classList.toggle("has", n > 0);
+  }
+
+  function paintSummary() {
+    const marks = weekData().marks;
+    const skills = Object.values(marks).filter((a) => a.some(Boolean)).length;
+    const total = Object.values(marks).reduce((s, a) => s + a.filter(Boolean).length, 0);
+    const daysActive = DAYS.filter((_, i) => Object.values(marks).some((a) => a[i])).length;
+    $("summary").replaceChildren(
+      el("span", {}, "Ćwiczone umiejętności: ", el("strong", { text: String(skills) })),
+      el("span", {}, "Wszystkich zaznaczeń: ", el("strong", { text: String(total) })),
+      el("span", {}, "Aktywne dni: ", el("strong", { text: `${daysActive}/7` })),
+    );
+  }
+
+  function render() {
+    const end = addDays(week, 6);
+    const todayIdx = iso(mondayOf(new Date())) === iso(week) ? (new Date().getDay() + 6) % 7 : -1;
+    $("weekLabel").textContent = `${short(week)} – ${short(end)}.${end.getFullYear()}`;
+
+    document.querySelectorAll(".colhead [data-col]").forEach((c) => {
+      const i = +c.dataset.col;
+      c.querySelector(".date").textContent = short(addDays(week, i));
+      c.classList.toggle("today", i === todayIdx);
+    });
+    for (const [id, btns] of dayButtons) {
+      btns.forEach((b, i) => b.classList.toggle("today", i === todayIdx));
+      paintSkill(id);
+    }
+    const f = (store[iso(week)] || {}).freq || "";
+    document.querySelectorAll('#freq input').forEach((inp) => {
+      inp.checked = inp.value === f;
+      inp.dataset.was = inp.checked ? "1" : "";
+    });
+    paintSummary();
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+
+  build();
+  render();
+})();
+</script>
+</body>
+</html>
