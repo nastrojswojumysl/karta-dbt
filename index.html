@@ -141,7 +141,7 @@
 
   .day {
     position: relative; border: 0; border-right: 1px solid var(--line); background: transparent;
-    font-size: 13px; cursor: pointer; padding: 0; min-height: 38px; color: var(--pen);
+    font-size: 13px; cursor: pointer; padding: 0; min-height: 38px; color: var(--ink);
     -webkit-tap-highlight-color: transparent; user-select: none;
   }
   .day:hover { background: var(--pen-soft); }
@@ -164,6 +164,7 @@
   .colhead { border-top: 0; border-bottom: 1.5px solid var(--line); }
   .colhead .name { font-size: 12.5px; color: var(--muted); }
   .colhead .day { cursor: default; font-weight: 700; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .colhead .day { color: var(--pen); }
   .colhead .day:hover { background: transparent; }
   .colhead .count { font-size: 11px; }
   .colhead .date { display: block; font-weight: 400; font-size: 10.5px; color: var(--ink); }
